@@ -130,7 +130,7 @@ export default function SearchAutocomplete({ onLocationSelect, className = '' })
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="absolute top-full mt-2 w-full bg-card/95 backdrop-blur-md border border-purple-500/50 rounded-lg shadow-lg z-50 overflow-hidden"
+            className="absolute top-full mt-2 w-full bg-card/95 backdrop-blur-md border border-purple-500/50 rounded-lg shadow-lg z-[9999] overflow-hidden"
           >
             {suggestions.map((suggestion, index) => (
               <button

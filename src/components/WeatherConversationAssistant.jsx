@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card.j
 import { Badge } from '@/components/ui/badge.jsx'
 import { dalsiaiStreamText } from '../lib/dalsiApi.js'
 import { getPersistentFingerprint } from '../lib/fingerprint.js'
+import { shouldShowAlert, acknowledgeCurrentAlert, determineAlertType } from '../lib/alertAcknowledgment.js'
 import {
   saveGuestConversation,
   getGuestMessageCount,
@@ -33,6 +34,7 @@ export default function WeatherConversationAssistant({
   const [guestMessageCount, setGuestMessageCount] = useState(0)
   const [showLoginPrompt, setShowLoginPrompt] = useState(false)
   const [isBlocked, setIsBlocked] = useState(false)
+  const [hasActiveAlert, setHasActiveAlert] = useState(false)
   
   const messagesEndRef = useRef(null)
   const recognitionRef = useRef(null)
@@ -127,8 +129,14 @@ export default function WeatherConversationAssistant({
     }
   }, [])
 
-  const checkForWeatherAlerts = () => {
+  const checkForWeatherAlerts = async () => {
     if (!weatherData) return
+    
+    // Check if alert should be shown (not acknowledged)
+    const showAlert = await shouldShowAlert(currentUser, location, weatherData)
+    if (!showAlert) {
+      return // Alert already acknowledged
+    }
     
     const { daily, current } = weatherData
     
@@ -217,6 +225,7 @@ export default function WeatherConversationAssistant({
   const handleProactiveMessage = (severeWeatherDetails) => {
     setIsOpen(true)
     setHasNotification(false)
+    setHasActiveAlert(true)
     
     // Generate message based on severe weather type
     let messageContent = ''
@@ -515,6 +524,20 @@ Provide a helpful, conversational response. If the user mentions plans or activi
                       <CardTitle className="text-lg">Weather Assistant</CardTitle>
                     </div>
                     <div className="flex items-center gap-2">
+                      {hasActiveAlert && (
+                        <Button
+                          variant="default"
+                          size="sm"
+                          onClick={async () => {
+                            await acknowledgeCurrentAlert(currentUser, location, weatherData)
+                            setHasActiveAlert(false)
+                            setIsOpen(false)
+                          }}
+                          className="bg-green-600 hover:bg-green-700"
+                        >
+                          ✓ Acknowledge
+                        </Button>
+                      )}
                       <Button
                         variant="ghost"
                         size="icon"
@@ -527,6 +550,7 @@ Provide a helpful, conversational response. If the user mentions plans or activi
                         variant="ghost"
                         size="icon"
                         onClick={() => setIsOpen(false)}
+                        title="Dismiss (will show again for new alerts)"
                       >
                         <X className="w-5 h-5" />
                       </Button>
@@ -638,6 +662,10 @@ Provide a helpful, conversational response. If the user mentions plans or activi
                       )}
                     </div>
                   )}
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex-1"></div>
+                    <div className="text-[10px] text-muted-foreground/60">Powered by Dalsi AI</div>
+                  </div>
                   <div className="flex gap-2">
                     <Input
                       value={inputMessage}

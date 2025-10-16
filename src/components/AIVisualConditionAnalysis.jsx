@@ -275,105 +275,46 @@ export default function AIVisualConditionAnalysis({ weatherData }) {
   }
 
   return (
-    <div className="space-y-6">
-      {/* AI Insight with animated particles */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="relative overflow-hidden rounded-2xl p-8"
-        style={{
-          background: `linear-gradient(135deg, oklch(0.25 0.06 300), oklch(0.20 0.06 ${condition.hue}))`,
-          border: '2px solid oklch(0.55 0.20 300)',
-          boxShadow: '0 0 40px oklch(0.55 0.20 300 / 0.3)'
-        }}
-      >
-        {/* Floating particles */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          {[...Array(12)].map((_, i) => (
-            <motion.div
-              key={i}
-              className="absolute text-3xl"
-              initial={{ 
-                x: `${Math.random() * 100}%`,
-                y: `${Math.random() * 100}%`,
-                opacity: 0.3
-              }}
-              animate={{
-                x: `${Math.random() * 100}%`,
-                y: `${Math.random() * 100}%`,
-                opacity: [0.3, 0.7, 0.3],
-                rotate: [0, 360]
-              }}
-              transition={{
-                duration: 10 + Math.random() * 10,
-                repeat: Infinity,
-                ease: "linear"
-              }}
-            >
-              {condition.particle}
-            </motion.div>
-          ))}
-        </div>
-
-        <div className="relative z-10">
-          <div className="flex items-center gap-3 mb-4">
-            <Badge className="bg-primary/20 border-primary text-primary">
-              <Sparkles className="w-3 h-3 mr-1" />
-              AI Powered
-            </Badge>
-            <Badge className="bg-accent/20 border-accent text-accent">
-              <Activity className="w-3 h-3 mr-1" />
-              Live Analysis
-            </Badge>
-          </div>
-
-          {loading ? (
-            <div className="flex items-center gap-3 text-foreground">
-              <motion.div
-                animate={{ rotate: 360 }}
-                transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
-              >
-                <Sparkles className="w-5 h-5 text-primary" />
-              </motion.div>
-              <span className="text-lg">Analyzing atmospheric conditions...</span>
+    <div>
+      {/* Combined Orbital + Hexagonal Systems - Side by Side */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        {/* Orbital Metric System */}
+        <Card className="bg-card/80 backdrop-blur-sm border-primary/30">
+          <CardContent className="p-3">
+            <h3 className="text-sm font-semibold text-primary mb-2 flex items-center gap-2">
+              <Eye className="w-4 h-4" />
+              Atmospheric Orbital System
+            </h3>
+            <div className="flex items-center justify-center" style={{ height: '280px' }}>
+              <div className="scale-[0.7]">
+                <OrbitalSystem />
+              </div>
             </div>
-          ) : (
-            <p className="text-xl font-light text-foreground leading-relaxed italic">
-              "{aiInsight || 'The atmosphere whispers its secrets...'}"
-            </p>
-          )}
-        </div>
-      </motion.div>
+          </CardContent>
+        </Card>
 
-      {/* Orbital Metric System */}
-      <Card className="bg-card/80 backdrop-blur-sm border-primary/30">
-        <CardContent className="p-8">
-          <h3 className="text-lg font-semibold text-primary mb-6 flex items-center gap-2">
-            <Eye className="w-5 h-5" />
-            Atmospheric Orbital System
-          </h3>
-          <OrbitalSystem />
-        </CardContent>
-      </Card>
-
-      {/* Hexagonal Metrics Grid */}
-      <Card className="bg-card/80 backdrop-blur-sm border-accent/30">
-        <CardContent className="p-8">
-          <h3 className="text-lg font-semibold text-accent mb-6 flex items-center gap-2">
-            <Zap className="w-5 h-5" />
-            Hexagonal Metric Matrix
-          </h3>
-          <div className="flex flex-wrap justify-center gap-6">
-            <HexMetric icon={Cloud} label="Clouds" value={cloudCover} max={100} angle={0} color={300} />
-            <HexMetric icon={Compass} label="Pressure" value={pressure} max={1050} angle={1} color={270} />
-            <HexMetric icon={Thermometer} label="Feels" value={feelsLike} max={50} angle={2} color={25} />
-            <HexMetric icon={Wind} label="Gusts" value={current.wind_gusts_10m} max={150} angle={3} color={180} />
-          </div>
-        </CardContent>
-      </Card>
+        {/* Hexagonal Metrics Grid */}
+        <Card className="bg-card/80 backdrop-blur-sm border-accent/30">
+          <CardContent className="p-3">
+            <h3 className="text-sm font-semibold text-accent mb-2 flex items-center gap-2">
+              <Zap className="w-4 h-4" />
+              Hexagonal Metric Matrix
+            </h3>
+            <div className="flex items-center justify-center" style={{ height: '280px' }}>
+              <div className="flex gap-2 scale-[0.7]">
+                <HexMetric icon={Cloud} label="Clouds" value={cloudCover} max={100} angle={0} color={300} />
+                <HexMetric icon={Compass} label="Pressure" value={pressure} max={1050} angle={1} color={270} />
+                <HexMetric icon={Thermometer} label="Feels" value={feelsLike} max={50} angle={2} color={25} />
+                <HexMetric icon={Wind} label="Gusts" value={current.wind_gusts_10m} max={150} angle={3} color={180} />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Radial Waves */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="relative">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card className="bg-card/80 backdrop-blur-sm border-primary/20 hover:border-primary/50 transition-all">
           <CardContent className="p-4 flex items-center justify-center">
             <RadialWave label="Temp" value={temp} max={50} />
@@ -394,6 +335,10 @@ export default function AIVisualConditionAnalysis({ weatherData }) {
             <RadialWave label="UV" value={uvIndex} max={12} />
           </CardContent>
         </Card>
+        </div>
+        <div className="flex justify-end mt-2">
+          <div className="text-[10px] text-muted-foreground/60">Powered by Dalsi AI</div>
+        </div>
       </div>
     </div>
   )

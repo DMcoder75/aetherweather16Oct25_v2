@@ -61,7 +61,7 @@ function ForecastPage({ weatherData, loading, location, pageParams }) {
           <h1 className="text-3xl font-bold text-primary">
             Detailed Forecast
           </h1>
-          <p className="text-sm text-muted-foreground">{location}</p>
+          <p className="text-base font-semibold text-primary/90 mt-1">{location}</p>
         </div>
       </div>
 
@@ -123,45 +123,117 @@ function ForecastPage({ weatherData, loading, location, pageParams }) {
         </CardContent>
       </Card>
 
-      {/* Hourly Forecast */}
+      {/* Enhanced Hourly Forecast */}
       <Card className="border-primary/30 bg-card/80 backdrop-blur-sm">
         <CardHeader>
           <div className="flex items-center gap-2">
             <Clock className="w-5 h-5 text-purple-400" />
-            <CardTitle>Hourly Forecast</CardTitle>
+            <CardTitle>Detailed Hourly Forecast</CardTitle>
           </div>
-          <CardDescription>Next 24 hours</CardDescription>
+          <CardDescription>Complete weather data for the next 24 hours</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-            {weatherData.hourly.time.slice(0, 24).map((time, index) => {
-              const hour = new Date(time).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
-              const temp = weatherData.hourly.temperature_2m[index]
-              const precip = weatherData.hourly.precipitation_probability[index]
-              const code = weatherData.hourly.weather_code[index]
-
-              return (
-                <motion.div
-                  key={index}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.02 }}
-                  className="p-3 rounded-lg bg-background/50 border border-primary/20 text-center"
-                >
-                  <div className="text-xs text-muted-foreground mb-2">{hour}</div>
-                  <div className="flex justify-center mb-2">
-                    {getWeatherIcon(code, 'w-6 h-6')}
-                  </div>
-                  <div className="text-lg font-bold text-purple-200">{temp.toFixed(0)}°</div>
-                  {precip > 0 && (
-                    <div className="flex items-center justify-center gap-1 text-xs text-purple-300 mt-1">
-                      <Droplets className="w-3 h-3" />
-                      {precip}%
+          <div className="relative overflow-x-auto pb-2">
+            <div className="flex gap-3 min-w-max">
+              {weatherData.hourly.time.slice(0, 24).map((time, index) => {
+                const temp = weatherData.hourly.temperature_2m[index]
+                const feelsLike = weatherData.hourly.apparent_temperature[index]
+                const precipitation = weatherData.hourly.precipitation_probability[index]
+                const windSpeed = weatherData.hourly.wind_speed_10m[index]
+                const weatherCode = weatherData.hourly.weather_code[index]
+                const hour = new Date(time)
+                const isNow = index === 0
+                
+                // Weather icon based on code
+                const getWeatherIconEmoji = (code) => {
+                  if (code === 0) return '☀️'
+                  if (code <= 3) return '⛅'
+                  if (code <= 48) return '☁️'
+                  if (code <= 67) return '🌧️'
+                  if (code <= 77) return '🌨️'
+                  if (code <= 82) return '🌧️'
+                  if (code <= 86) return '🌨️'
+                  if (code <= 99) return '⛈️'
+                  return '🌤️'
+                }
+                
+                const getWeatherText = (code) => {
+                  if (code === 0) return 'Clear'
+                  if (code <= 3) return 'Partly Cloudy'
+                  if (code <= 48) return 'Cloudy'
+                  if (code <= 67) return 'Rain'
+                  if (code <= 77) return 'Snow'
+                  if (code <= 82) return 'Rain Showers'
+                  if (code <= 86) return 'Snow Showers'
+                  if (code <= 99) return 'Thunderstorm'
+                  return 'Fair'
+                }
+                
+                return (
+                  <motion.div
+                    key={index}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: index * 0.03, duration: 0.4 }}
+                    className={`flex flex-col items-center gap-2 p-3 rounded-xl min-w-[110px] ${
+                      isNow 
+                        ? 'bg-gradient-to-br from-purple-500/30 to-purple-500/10 border-2 border-purple-400/50' 
+                        : 'bg-background/50 border border-purple-400/20 hover:border-purple-400/40'
+                    } transition-all duration-300 hover:scale-105`}
+                  >
+                    {/* Time */}
+                    <div className="text-xs font-semibold text-muted-foreground">
+                      {isNow ? 'Now' : hour.getHours().toString().padStart(2, '0') + ':00'}
                     </div>
-                  )}
-                </motion.div>
-              )
-            })}
+                    
+                    {/* Weather Icon */}
+                    <div className="text-3xl">
+                      {getWeatherIconEmoji(weatherCode)}
+                    </div>
+                    
+                    {/* Temperature */}
+                    <div className="text-2xl font-bold text-purple-200">
+                      {temp.toFixed(0)}°
+                    </div>
+                    
+                    {/* Weather Condition */}
+                    <div className="text-xs text-center text-muted-foreground">
+                      {getWeatherText(weatherCode)}
+                    </div>
+                    
+                    {/* Divider */}
+                    <div className="w-full h-px bg-purple-400/20 my-1" />
+                    
+                    {/* Additional Info */}
+                    <div className="w-full space-y-1.5">
+                      {/* Feels Like */}
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">Feels</span>
+                        <span className="font-semibold text-gray-300">{feelsLike.toFixed(0)}°</span>
+                      </div>
+                      
+                      {/* Precipitation */}
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">💧 Rain</span>
+                        <span className={`font-semibold ${
+                          precipitation > 70 ? 'text-blue-400' : 
+                          precipitation > 30 ? 'text-cyan-400' : 
+                          'text-gray-400'
+                        }`}>
+                          {precipitation}%
+                        </span>
+                      </div>
+                      
+                      {/* Wind */}
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">💨 Wind</span>
+                        <span className="font-semibold text-gray-300">{windSpeed.toFixed(0)} km/h</span>
+                      </div>
+                    </div>
+                  </motion.div>
+                )
+              })}
+            </div>
           </div>
         </CardContent>
       </Card>

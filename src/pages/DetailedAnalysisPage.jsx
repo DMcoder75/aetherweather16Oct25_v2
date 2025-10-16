@@ -6,6 +6,8 @@ import { Badge } from '@/components/ui/badge.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import SynopticChart from '@/components/SynopticChart.jsx'
 import AnimatedWeatherMap from '@/components/AnimatedWeatherMap.jsx'
+import DetailedCountryMap from '@/components/DetailedCountryMap.jsx'
+import GeographicWeatherMap from '@/components/GeographicWeatherMap.jsx'
 import { 
   generatePressureAnalysis, 
   generateWindAnalysis, 
@@ -199,7 +201,7 @@ export default function DetailedAnalysisPage({ weatherData, loading, location })
             <h1 className="text-3xl font-bold bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
               Detailed Analysis
             </h1>
-            <p className="text-sm text-muted-foreground">{location}</p>
+            <p className="text-base font-semibold text-primary/90 mt-1">{location}</p>
           </div>
         </div>
 
@@ -335,21 +337,10 @@ export default function DetailedAnalysisPage({ weatherData, loading, location })
             </div>
           )}
           
-          {/* Synoptic Temperature Chart */}
+          {/* Temperature Map with Data */}
           <div className="mt-4">
-            <h4 className="text-sm font-medium text-muted-foreground mb-3">Temperature Distribution Chart</h4>
-            <SynopticChart 
-              type="temperature" 
-              data={analysisData.temperature}
-              width={600}
-              height={300}
-            />
-          </div>
-          
-          {/* Animated Weather Map */}
-          <div className="mt-4">
-            <h4 className="text-sm font-medium text-muted-foreground mb-3">Temperature Map Animation</h4>
-            <AnimatedWeatherMap 
+            <h4 className="text-sm font-medium text-muted-foreground mb-3">Temperature Distribution Map Animation</h4>
+            <GeographicWeatherMap 
               weatherData={weatherData}
               location={location}
               mapType="temperature"
@@ -415,21 +406,10 @@ export default function DetailedAnalysisPage({ weatherData, loading, location })
             </div>
           )}
           
-          {/* Synoptic Wind Chart */}
+          {/* Wind Map with Data */}
           <div className="mt-4">
-            <h4 className="text-sm font-medium text-muted-foreground mb-3">Wind Flow Pattern Chart</h4>
-            <SynopticChart 
-              type="wind" 
-              data={analysisData.wind}
-              width={600}
-              height={300}
-            />
-          </div>
-          
-          {/* Animated Weather Map */}
-          <div className="mt-4">
-            <h4 className="text-sm font-medium text-muted-foreground mb-3">Wind Flow Map Animation</h4>
-            <AnimatedWeatherMap 
+            <h4 className="text-sm font-medium text-muted-foreground mb-3">Wind Flow Pattern Map Animation</h4>
+            <GeographicWeatherMap 
               weatherData={weatherData}
               location={location}
               mapType="wind"
@@ -596,21 +576,10 @@ export default function DetailedAnalysisPage({ weatherData, loading, location })
             </div>
           )}
           
-          {/* Synoptic Pressure Chart */}
-          <div className="mt-4">
-            <h4 className="text-sm font-medium text-muted-foreground mb-3">Pressure System Chart</h4>
-            <SynopticChart 
-              type="pressure" 
-              data={analysisData.pressure}
-              width={600}
-              height={350}
-            />
-          </div>
-          
-          {/* Animated Weather Map */}
+          {/* Pressure Map with Data */}
           <div className="mt-4">
             <h4 className="text-sm font-medium text-muted-foreground mb-3">Pressure System Map Animation</h4>
-            <AnimatedWeatherMap 
+            <GeographicWeatherMap 
               weatherData={weatherData}
               location={location}
               mapType="pressure"

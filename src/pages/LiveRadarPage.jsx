@@ -4,10 +4,11 @@ import { Radar, Satellite, Cloud, Droplets, Wind, Play, Pause, SkipBack, SkipFor
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
 import { Button } from '@/components/ui/button.jsx'
+import { Slider } from '@/components/ui/slider.jsx'
+import RadarMap from '../components/RadarMap.jsx'
 import { 
   fetchWeatherMaps, 
-  getPastRadarFrames, 
-  constructRadarCoordinateUrl,
+  getPastRadarFrames,
   formatRadarTime,
   COLOR_SCHEMES 
 } from '../lib/rainviewerApi.js'
@@ -18,6 +19,7 @@ function LiveRadarPage({ weatherData, loading, location, coordinates }) {
   const [currentFrameIndex, setCurrentFrameIndex] = useState(0)
   const [isPlaying, setIsPlaying] = useState(false)
   const [radarFrames, setRadarFrames] = useState([])
+  const [radarOpacity, setRadarOpacity] = useState(0.6)
 
   // Fetch RainViewer radar data
   useEffect(() => {
@@ -74,26 +76,15 @@ function LiveRadarPage({ weatherData, loading, location, coordinates }) {
     setCurrentFrameIndex((prev) => Math.min(radarFrames.length - 1, prev + 1))
   }
 
-  const getCurrentRadarImageUrl = () => {
-    if (!radarData || !radarFrames.length || !coordinates) return null
+  const getCurrentRadarTileUrl = () => {
+    if (!radarData || !radarFrames.length) return null
     
     const currentFrame = radarFrames[currentFrameIndex]
     if (!currentFrame) return null
 
-    // Use coordinates from weather data (default to London if not available)
-    const lat = coordinates?.latitude || 51.5074
-    const lon = coordinates?.longitude || -0.1278
-    
-    return constructRadarCoordinateUrl(
-      radarData.host,
-      currentFrame.path,
-      6, // Zoom level (max 10 for free users)
-      lat,
-      lon,
-      512, // Image size
-      COLOR_SCHEMES.TITAN, // Color scheme
-      '1_1' // Options (smooth + snow)
-    )
+    // Construct tile URL template for Leaflet
+    // Leaflet will replace {z}, {x}, {y} automatically
+    return `${radarData.host}${currentFrame.path}/256/{z}/{x}/{y}/2/1_1.png`
   }
 
   if (loading || radarLoading) {
@@ -109,7 +100,7 @@ function LiveRadarPage({ weatherData, loading, location, coordinates }) {
   }
 
   const currentFrame = radarFrames[currentFrameIndex]
-  const radarImageUrl = getCurrentRadarImageUrl()
+  const radarTileUrl = getCurrentRadarTileUrl()
 
   return (
     <motion.div
@@ -156,55 +147,28 @@ function LiveRadarPage({ weatherData, loading, location, coordinates }) {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="aspect-video bg-background/50 rounded-lg border border-primary/20 flex items-center justify-center relative overflow-hidden">
-            {radarImageUrl ? (
-              <AnimatePresence mode="wait">
-                <motion.img
-                  key={currentFrameIndex}
-                  src={radarImageUrl}
-                  alt="Weather Radar"
-                  className="absolute inset-0 w-full h-full object-cover"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.3 }}
-                  onError={(e) => {
-                    console.error("Radar image failed to load:", radarImageUrl);
-                    e.target.style.display = 'none'
-                  }}
-                />
-              </AnimatePresence>
-            ) : (
-              <div className="relative z-10 text-center">
-                <Satellite className="w-16 h-16 text-primary mx-auto mb-4" />
-                <p className="text-lg font-semibold text-primary">Live Radar Visualization</p>
-                <p className="text-sm text-muted-foreground mt-2">Loading radar data...</p>
-              </div>
-            )}
-            
-            {/* Animated radar sweep overlay */}
-            {radarImageUrl && (
-              <motion.div
-                animate={{ rotate: 360 }}
-                  transition={{ duration: 4, repeat: Infinity, ease: 'linear' }}
-                className="absolute inset-0 opacity-10 pointer-events-none"
-                style={{
-                  background: 'conic-gradient(from 0deg, transparent 0%, var(--primary-rgb-06) 50%, transparent 100%)'
-                }}
-              />
-            )}
+          {/* Leaflet Radar Map */}
+          <div className="aspect-video bg-background/50 rounded-lg border border-primary/20 overflow-hidden">
+            <RadarMap
+              coordinates={coordinates}
+              radarUrl={radarTileUrl}
+              zoom={8}
+              opacity={radarOpacity}
+              className="w-full h-full"
+            />
           </div>
 
           {/* Radar Controls */}
           {radarFrames.length > 0 && (
             <div className="mt-4 space-y-3">
+              {/* Playback Controls */}
               <div className="flex items-center justify-center gap-2">
                 <Button
                   variant="outline"
                   size="icon"
                   onClick={handlePrevFrame}
                   disabled={currentFrameIndex === 0}
-                  className="border-primary/30 hover:bg-primary/20"
+                  className="border-primary/30"
                 >
                   <SkipBack className="w-4 h-4" />
                 </Button>
@@ -212,7 +176,7 @@ function LiveRadarPage({ weatherData, loading, location, coordinates }) {
                   variant="outline"
                   size="icon"
                   onClick={handlePlayPause}
-                  className="border-primary/30 hover:bg-primary/20"
+                  className="border-primary/30"
                 >
                   {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                 </Button>
@@ -221,90 +185,95 @@ function LiveRadarPage({ weatherData, loading, location, coordinates }) {
                   size="icon"
                   onClick={handleNextFrame}
                   disabled={currentFrameIndex === radarFrames.length - 1}
-                  className="border-primary/30 hover:bg-primary/20"
+                  className="border-primary/30"
                 >
                   <SkipForward className="w-4 h-4" />
                 </Button>
               </div>
-              
-              {/* Timeline */}
-              <div className="flex items-center gap-1">
-                {radarFrames.map((frame, index) => (
-                  <button
-                    key={frame.time}
-                    onClick={() => {
-                      setIsPlaying(false)
-                      setCurrentFrameIndex(index)
-                    }}
-                    className={`flex-1 h-2 rounded-full transition-all ${index === currentFrameIndex ? 'bg-primary' : index < currentFrameIndex ? 'bg-primary/50' : 'bg-primary/20'}`}
-                    title={formatRadarTime(frame.time)}
-                  />
-                ))}
+
+              {/* Frame Slider */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Frame {currentFrameIndex + 1} of {radarFrames.length}</span>
+                  <span>Past 2 hours</span>
+                </div>
+                <Slider
+                  value={[currentFrameIndex]}
+                  onValueChange={([value]) => {
+                    setIsPlaying(false)
+                    setCurrentFrameIndex(value)
+                  }}
+                  max={radarFrames.length - 1}
+                  step={1}
+                  className="cursor-pointer"
+                />
               </div>
-              
-              <div className="text-center text-xs text-muted-foreground">
-                Frame {currentFrameIndex + 1} of {radarFrames.length} • Past 2 hours
+
+              {/* Opacity Control */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Radar Opacity</span>
+                  <span>{Math.round(radarOpacity * 100)}%</span>
+                </div>
+                <Slider
+                  value={[radarOpacity * 100]}
+                  onValueChange={([value]) => setRadarOpacity(value / 100)}
+                  max={100}
+                  step={5}
+                  className="cursor-pointer"
+                />
               </div>
             </div>
           )}
         </CardContent>
       </Card>
 
-      {/* Weather Layers */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <LayerCard
-          icon={<Cloud className="w-6 h-6 text-purple-400" />}
-          title="Cloud Cover"
-          value={weatherData?.current.cloud_cover || 0}
-          unit="%"
-        />
-        <LayerCard
-          icon={<Droplets className="w-6 h-6 text-purple-400" />}
-          title="Precipitation"
-          value={weatherData?.current.precipitation || 0}
-          unit="mm"
-        />
-        <LayerCard
-          icon={<Wind className="w-6 h-6 text-purple-400" />}
-          title="Wind Speed"
-          value={weatherData?.current.wind_speed_10m?.toFixed(1) || 0}
-          unit="km/h"
-        />
-      </div>
+      {/* Current Conditions */}
+      {weatherData && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Card className="border-primary/30 bg-card/80 backdrop-blur-sm">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <Cloud className="w-4 h-4 text-primary" />
+                Cloud Cover
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{weatherData.current?.cloud || 0}%</div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-primary/30 bg-card/80 backdrop-blur-sm">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <Droplets className="w-4 h-4 text-primary" />
+                Precipitation
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{weatherData.current?.precip_mm || 0}mm</div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-primary/30 bg-card/80 backdrop-blur-sm">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <Wind className="w-4 h-4 text-primary" />
+                Wind Speed
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{weatherData.current?.wind_kph || 0}km/h</div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {/* Attribution */}
       <div className="text-center text-xs text-muted-foreground">
-        Radar data provided by{' '}
-        <a 
-          href="https://www.rainviewer.com/" 
-          target="_blank" 
-          rel="noopener noreferrer"
-          className="text-purple-400 hover:text-purple-300 underline"
-        >
-          RainViewer
-        </a>
+        Radar data provided by <a href="https://www.rainviewer.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">RainViewer</a>
       </div>
     </motion.div>
-  )
-}
-
-function LayerCard({ icon, title, value, unit }) {
-  return (
-    <Card className="border-primary/30 bg-card/50">
-      <CardContent className="p-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-purple-500/20">
-            {icon}
-          </div>
-          <div className="flex-1">
-            <div className="text-sm text-muted-foreground">{title}</div>
-            <div className="text-2xl font-bold text-purple-200">
-              {value}{unit}
-            </div>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
   )
 }
 

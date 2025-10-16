@@ -2,7 +2,7 @@ import { motion } from 'framer-motion'
 import { Layers, Cloud, Wind, Droplets, Thermometer, Eye } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
-import Atmosphere3DVisualization from '@/components/Atmosphere3DVisualization.jsx'
+import AtmosphericLayersDiagram from '@/components/AtmosphericLayersDiagram.jsx'
 
 function Atmosphere3DPage({ weatherData, loading, location }) {
   if (loading) {
@@ -45,25 +45,50 @@ function Atmosphere3DPage({ weatherData, loading, location }) {
           <h1 className="text-3xl font-bold bg-gradient-to-r from-purple-400 to-red-400 bg-clip-text text-transparent">
             3D Atmosphere
           </h1>
-          <p className="text-sm text-muted-foreground">Interactive atmospheric visualization</p>
+          <p className="text-base font-semibold text-primary/90 mt-1">{location}</p>
         </div>
       </div>
 
-      {/* 3D Visualization */}
+      {/* Atmospheric Layers Visualization */}
       <Card className="border-purple-500/30 overflow-hidden">
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle>Atmospheric Layers</CardTitle>
-              <CardDescription>{location}</CardDescription>
+              <CardTitle>Atmospheric Layers Cross-Section</CardTitle>
+              <CardDescription>{location} - Real-time atmospheric structure from ground to 6km altitude</CardDescription>
             </div>
             <Badge variant="outline" className="border-purple-500/30 text-purple-300">
-              3D View
+              Live Data
             </Badge>
           </div>
         </CardHeader>
         <CardContent>
-          <Atmosphere3DVisualization weatherData={weatherData} />
+          <AtmosphericLayersDiagram weatherData={weatherData} />
+          
+          {/* Explanation */}
+          <div className="mt-4 p-4 bg-purple-950/30 border border-purple-500/20 rounded-lg">
+            <div className="text-sm font-semibold text-purple-300 mb-2">Understanding the Diagram</div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-muted-foreground">
+              <div>
+                <strong className="text-white">• Ground Level (0 km):</strong> Surface weather conditions - temperature, humidity, wind, and pressure
+              </div>
+              <div>
+                <strong className="text-white">• Boundary Layer (0-2 km):</strong> Active mixing zone where most weather phenomena occur
+              </div>
+              <div>
+                <strong className="text-white">• Cloud Layer:</strong> Height where clouds form based on temperature and humidity. Type varies by altitude
+              </div>
+              <div>
+                <strong className="text-white">• Precipitation Zone:</strong> Where rain/snow forms within clouds and falls to ground
+              </div>
+              <div>
+                <strong className="text-white">• Upper Atmosphere (5+ km):</strong> Colder, thinner air with decreasing temperature (~6.5°C per km)
+              </div>
+              <div>
+                <strong className="text-white">• Wind Arrows:</strong> Show wind direction and speed at different atmospheric levels
+              </div>
+            </div>
+          </div>
         </CardContent>
       </Card>
 

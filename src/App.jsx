@@ -38,6 +38,8 @@ function AppContent() {
   const [loadingWeather, setLoadingWeather] = useState(true)
   const [pageParams, setPageParams] = useState({})
   const [showAuthPage, setShowAuthPage] = useState(false)
+  const [manualLocationSelected, setManualLocationSelected] = useState(false)
+  const [locationInitialized, setLocationInitialized] = useState(false)
 
   const pages = [
     { id: 'home', name: 'Home', icon: Home, component: HomePage },
@@ -73,8 +75,9 @@ function AppContent() {
       )
       const weather = await weatherResponse.json()
 
+      const locationString = `${name}, ${country}`
       setWeatherData({
-        location: `${name}, ${country}`,
+        location: locationString,
         latitude,
         longitude,
         current: weather.current,
@@ -82,6 +85,7 @@ function AppContent() {
         daily: weather.daily,
         timezone: weather.timezone
       })
+      setLocation(locationString)
     } catch (error) {
       console.error("Error fetching weather:", error)
       setWeatherData(null)
@@ -113,23 +117,47 @@ function AppContent() {
     }
   }
 
+  // Automatic location request on first load
   useEffect(() => {
-    const fetchInitialWeather = async () => {
+    const initializeLocation = async () => {
+      // Wait for user loading to complete
+      if (loadingUser) return
+      
+      // Only initialize once
+      if (locationInitialized) return
+      
+      // Don't override manual location selection
+      if (manualLocationSelected) return
+      
+      // If user has a default location, use it
       if (currentUser?.default_location) {
         setLocation(currentUser.default_location)
         await fetchWeather(currentUser.default_location)
-      } else if (geolocationEnabled && !geolocationError) {
-        // Geolocation already handled or in progress
-      } else {
-        // Default to London if no user default and geolocation not active
-        setLocation("London")
-        await fetchWeather("London")
+        setLocationInitialized(true)
+        return
+      }
+      
+      // Try automatic geolocation first
+      if ("geolocation" in navigator && !geolocationLoading && !geolocationEnabled && !geolocationError) {
+        requestLocationPermission()
+        // Don't set locationInitialized here - wait for geolocation to complete
+        return
+      }
+      
+      // If geolocation failed or is not available, fall back to London
+      if (geolocationError || !("geolocation" in navigator)) {
+        if (!locationInitialized) {
+          setLocation("London")
+          await fetchWeather("London")
+          setLocationInitialized(true)
+        }
       }
     }
-    fetchInitialWeather()
-  }, [currentUser, geolocationEnabled, geolocationError])
+    
+    initializeLocation()
+  }, [loadingUser, currentUser, manualLocationSelected, geolocationEnabled, geolocationError, geolocationLoading, locationInitialized])
 
-  useEffect(() => {
+  const requestLocationPermission = async () => {
     if ("geolocation" in navigator) {
       setGeolocationLoading(true)
       navigator.geolocation.getCurrentPosition(
@@ -140,35 +168,29 @@ function AppContent() {
           setGeolocationError(null)
           // Fetch weather based on coordinates
           await fetchWeatherByCoordinates(latitude, longitude)
+          setLocationInitialized(true)
         },
         (error) => {
           console.error("Geolocation error:", error)
           setGeolocationEnabled(false)
           setGeolocationLoading(false)
           setGeolocationError(error.message)
-          // Fallback to default location if geolocation fails
-          if (!currentUser?.default_location) {
-            setLocation("London")
-            fetchWeather("London")
-          }
+          // Location initialization will fall back to London via useEffect
         },
-        { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
       )
     } else {
       setGeolocationEnabled(false)
       setGeolocationError("Geolocation is not supported by your browser.")
-      // Fallback to default location if geolocation not supported
-      if (!currentUser?.default_location) {
-        setLocation("London")
-        fetchWeather("London")
-      }
     }
-  }, []) // Run only once on component mount
+  } // Run only once on component mount
 
 
   const handleSearch = (e) => {
     e.preventDefault()
     if (searchInput.trim()) {
+      setManualLocationSelected(true)
+      setLocationInitialized(true)
       fetchWeather(searchInput.trim())
       setSearchInput("")
       setMenuOpen(false)
@@ -241,9 +263,11 @@ function AppContent() {
             />
           </div>
 
-      <header className="sticky top-0 z-40 backdrop-blur-xl bg-background/80 border-b border-primary/30 relative overflow-hidden">
+      <header className="sticky top-0 z-40 backdrop-blur-xl bg-background/80 border-b border-primary/30 relative">
         {/* City Background */}
-        <CityBackground location={location} className="z-0" />
+        <div className="absolute inset-0 overflow-hidden z-0">
+          <CityBackground location={location} className="z-0" />
+        </div>
         <div className="container mx-auto px-4 py-3 relative z-10">
           <div className="flex items-center justify-between gap-4">
             {/* Logo */}
@@ -283,11 +307,31 @@ function AppContent() {
             <div className="hidden md:block flex-1 max-w-md">
               <SearchAutocomplete 
                 onLocationSelect={(city) => {
+                  setManualLocationSelected(true)
+                  setLocationInitialized(true)
                   fetchWeather(city)
                   setMenuOpen(false)
                 }} 
               />
             </div>
+
+            {/* Location Button */}
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={requestLocationPermission}
+              disabled={geolocationLoading}
+              className="border-purple-500/30 hover:bg-purple-500/20"
+              title="Use my location"
+            >
+              {geolocationLoading ? (
+                <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: "linear" }}>
+                  <MapPin className="w-5 h-5" />
+                </motion.div>
+              ) : (
+                <MapPin className="w-5 h-5" />
+              )}
+            </Button>
 
             {/* Quick Menu Button */}
             <Button
@@ -304,6 +348,8 @@ function AppContent() {
           <div className="md:hidden mt-3">
             <SearchAutocomplete 
               onLocationSelect={(city) => {
+                setManualLocationSelected(true)
+                setLocationInitialized(true)
                 fetchWeather(city)
                 setMenuOpen(false)
               }} 
@@ -419,7 +465,7 @@ function AppContent() {
             exit={{ opacity: 0, y: -20 }}
             transition={{ duration: 0.3 }}
           >
-            <CurrentPageComponent weatherData={weatherData} loading={loadingWeather} navigateTo={navigateTo} pageParams={pageParams} />
+            <CurrentPageComponent weatherData={weatherData} loading={loadingWeather} navigateTo={navigateTo} pageParams={pageParams} location={location} />
           </motion.div>
         </AnimatePresence>
       </main>

@@ -80,19 +80,47 @@ export default function AnimatedWeatherMap({
   const [country, setCountry] = useState('Default')
 
   useEffect(() => {
-    // Detect country from location string
+    // Detect country from location string and coordinates
     const locationStr = location || ''
     let detectedCountry = 'Default'
     
-    for (const countryName of Object.keys(COUNTRY_MAPS)) {
-      if (locationStr.includes(countryName)) {
+    // First try to match by location string with variations
+    const countryAliases = {
+      'United Kingdom': ['United Kingdom', 'UK', 'England', 'Scotland', 'Wales', 'Northern Ireland', 'Britain', 'Great Britain'],
+      'United States': ['United States', 'USA', 'US', 'America'],
+      'Australia': ['Australia', 'AU'],
+      'Canada': ['Canada', 'CA'],
+      'India': ['India', 'IN'],
+      'Germany': ['Germany', 'DE', 'Deutschland'],
+      'France': ['France', 'FR'],
+      'Japan': ['Japan', 'JP']
+    }
+    
+    for (const [countryName, aliases] of Object.entries(countryAliases)) {
+      if (aliases.some(alias => locationStr.includes(alias))) {
         detectedCountry = countryName
         break
       }
     }
     
+    // If still default, try to detect by coordinates
+    if (detectedCountry === 'Default' && weatherData?.latitude && weatherData?.longitude) {
+      const lat = weatherData.latitude
+      const lon = weatherData.longitude
+      
+      for (const [countryName, countryData] of Object.entries(COUNTRY_MAPS)) {
+        if (countryName === 'Default') continue
+        const bounds = countryData.bounds
+        if (lat >= bounds.minLat && lat <= bounds.maxLat && 
+            lon >= bounds.minLon && lon <= bounds.maxLon) {
+          detectedCountry = countryName
+          break
+        }
+      }
+    }
+    
     setCountry(detectedCountry)
-  }, [location])
+  }, [location, weatherData])
 
   useEffect(() => {
     if (!canvasRef.current || !weatherData) return
@@ -128,6 +156,9 @@ export default function AnimatedWeatherMap({
           drawHumidityMap(ctx, width, height, frame)
           break
       }
+
+      // Draw location marker
+      drawLocationMarker(ctx, width, height, frame)
 
       frame++
       animationRef.current = requestAnimationFrame(animate)
@@ -428,6 +459,170 @@ export default function AnimatedWeatherMap({
       ctx.moveTo(0, y)
       ctx.lineTo(width, y)
       ctx.stroke()
+    }
+  }
+
+  const drawLocationMarker = (ctx, width, height, frame) => {
+    if (!weatherData?.latitude || !weatherData?.longitude) return
+
+    const countryData = COUNTRY_MAPS[country] || COUNTRY_MAPS['Default']
+    const bounds = countryData.bounds
+
+    // Convert lat/lon to canvas coordinates
+    const toCanvasX = (lon) => {
+      return ((lon - bounds.minLon) / (bounds.maxLon - bounds.minLon)) * width
+    }
+    const toCanvasY = (lat) => {
+      return height - ((lat - bounds.minLat) / (bounds.maxLat - bounds.minLat)) * height
+    }
+
+    const markerX = toCanvasX(weatherData.longitude)
+    const markerY = toCanvasY(weatherData.latitude)
+
+    // Check if marker is within canvas bounds
+    if (markerX < 0 || markerX > width || markerY < 0 || markerY > height) return
+
+    // Draw pulsing circle animation
+    const pulseRadius = 20 + Math.sin(frame * 0.1) * 8
+    const pulseOpacity = 0.3 + Math.sin(frame * 0.1) * 0.2
+
+    // Outer pulse
+    ctx.fillStyle = `rgba(236, 72, 153, ${pulseOpacity})`
+    ctx.beginPath()
+    ctx.arc(markerX, markerY, pulseRadius, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Middle pulse
+    ctx.fillStyle = `rgba(236, 72, 153, ${pulseOpacity + 0.2})`
+    ctx.beginPath()
+    ctx.arc(markerX, markerY, pulseRadius * 0.6, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Inner glow
+    ctx.fillStyle = 'rgba(236, 72, 153, 0.8)'
+    ctx.beginPath()
+    ctx.arc(markerX, markerY, 8, 0, Math.PI * 2)
+    ctx.fill()
+
+    // White center dot
+    ctx.fillStyle = 'rgba(255, 255, 255, 1)'
+    ctx.beginPath()
+    ctx.arc(markerX, markerY, 4, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Draw location pin icon
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)'
+    ctx.fillStyle = 'rgba(236, 72, 153, 0.9)'
+    ctx.lineWidth = 2
+
+    // Pin shape
+    ctx.beginPath()
+    ctx.moveTo(markerX, markerY - 25)
+    ctx.bezierCurveTo(
+      markerX - 10, markerY - 25,
+      markerX - 10, markerY - 15,
+      markerX, markerY - 5
+    )
+    ctx.bezierCurveTo(
+      markerX + 10, markerY - 15,
+      markerX + 10, markerY - 25,
+      markerX, markerY - 25
+    )
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    // Pin circle
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)'
+    ctx.beginPath()
+    ctx.arc(markerX, markerY - 20, 3, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Draw info box with weather details
+    const boxWidth = 180
+    const boxHeight = 80
+    const boxX = markerX + 35
+    const boxY = markerY - 60
+    const padding = 10
+
+    // Check if box would go off screen and adjust position
+    let finalBoxX = boxX
+    let finalBoxY = boxY
+    if (boxX + boxWidth > width) {
+      finalBoxX = markerX - boxWidth - 35
+    }
+    if (boxY < 0) {
+      finalBoxY = markerY + 10
+    }
+
+    // Draw box background with animation
+    const boxOpacity = 0.9 + Math.sin(frame * 0.05) * 0.05
+    ctx.fillStyle = `rgba(17, 24, 39, ${boxOpacity})`
+    ctx.strokeStyle = 'rgba(236, 72, 153, 0.8)'
+    ctx.lineWidth = 2
+    
+    // Rounded rectangle
+    const radius = 8
+    ctx.beginPath()
+    ctx.moveTo(finalBoxX + radius, finalBoxY)
+    ctx.lineTo(finalBoxX + boxWidth - radius, finalBoxY)
+    ctx.quadraticCurveTo(finalBoxX + boxWidth, finalBoxY, finalBoxX + boxWidth, finalBoxY + radius)
+    ctx.lineTo(finalBoxX + boxWidth, finalBoxY + boxHeight - radius)
+    ctx.quadraticCurveTo(finalBoxX + boxWidth, finalBoxY + boxHeight, finalBoxX + boxWidth - radius, finalBoxY + boxHeight)
+    ctx.lineTo(finalBoxX + radius, finalBoxY + boxHeight)
+    ctx.quadraticCurveTo(finalBoxX, finalBoxY + boxHeight, finalBoxX, finalBoxY + boxHeight - radius)
+    ctx.lineTo(finalBoxX, finalBoxY + radius)
+    ctx.quadraticCurveTo(finalBoxX, finalBoxY, finalBoxX + radius, finalBoxY)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    // Draw connector line from marker to box
+    ctx.strokeStyle = 'rgba(236, 72, 153, 0.5)'
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(markerX, markerY - 25)
+    ctx.lineTo(finalBoxX + (finalBoxX > markerX ? 0 : boxWidth), finalBoxY + boxHeight / 2)
+    ctx.stroke()
+
+    // Draw text content
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)'
+    ctx.font = 'bold 14px sans-serif'
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'top'
+    
+    // Location name (truncated if too long)
+    const locationName = location?.split(',')[0] || 'Current Location'
+    const truncatedName = locationName.length > 18 ? locationName.substring(0, 15) + '...' : locationName
+    ctx.fillText(truncatedName, finalBoxX + padding, finalBoxY + padding)
+
+    // Weather data
+    ctx.font = '12px sans-serif'
+    ctx.fillStyle = 'rgba(209, 213, 219, 0.9)'
+    
+    let yOffset = finalBoxY + padding + 22
+    const lineHeight = 16
+
+    if (mapType === 'temperature') {
+      ctx.fillText(`Temp: ${weatherData?.current?.temperature_2m?.toFixed(1)}°C`, finalBoxX + padding, yOffset)
+      yOffset += lineHeight
+      ctx.fillText(`Feels: ${weatherData?.current?.apparent_temperature?.toFixed(1)}°C`, finalBoxX + padding, yOffset)
+    } else if (mapType === 'pressure') {
+      ctx.fillText(`Pressure: ${weatherData?.current?.pressure_msl?.toFixed(0)} hPa`, finalBoxX + padding, yOffset)
+      yOffset += lineHeight
+      ctx.fillText(`Trend: ${weatherData?.current?.pressure_msl > 1013 ? 'Rising' : 'Falling'}`, finalBoxX + padding, yOffset)
+    } else if (mapType === 'wind') {
+      ctx.fillText(`Speed: ${weatherData?.current?.wind_speed_10m?.toFixed(1)} km/h`, finalBoxX + padding, yOffset)
+      yOffset += lineHeight
+      ctx.fillText(`Gusts: ${weatherData?.current?.wind_gusts_10m?.toFixed(1)} km/h`, finalBoxX + padding, yOffset)
+    } else if (mapType === 'precipitation') {
+      ctx.fillText(`Rain: ${weatherData?.current?.precipitation?.toFixed(1)} mm`, finalBoxX + padding, yOffset)
+      yOffset += lineHeight
+      ctx.fillText(`Clouds: ${weatherData?.current?.cloud_cover}%`, finalBoxX + padding, yOffset)
+    } else if (mapType === 'humidity') {
+      ctx.fillText(`Humidity: ${weatherData?.current?.relative_humidity_2m}%`, finalBoxX + padding, yOffset)
+      yOffset += lineHeight
+      ctx.fillText(`Dew Point: ${weatherData?.current?.dew_point_2m?.toFixed(1)}°C`, finalBoxX + padding, yOffset)
     }
   }
 

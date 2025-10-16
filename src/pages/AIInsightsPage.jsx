@@ -1,11 +1,25 @@
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { Brain, Sparkles, TrendingUp, AlertTriangle, Loader2, Zap, Thermometer, Droplets, Wind, Cloud } from 'lucide-react'
+import { 
+  Brain, Sparkles, TrendingUp, AlertTriangle, Loader2, Zap, Thermometer, Droplets, Wind, Cloud,
+  TrendingDown, Sun, Snowflake, Activity, CloudRain, CloudDrizzle, Smile, Car, Flame,
+  CheckCircle2, AlertCircle, Info, Target, Calendar, Clock, Gauge
+} from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
-import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
+import { Progress } from '@/components/ui/progress.jsx'
+import { LineChart, Line, BarChart, Bar, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import { dalsiaiGenerateText } from '../lib/dalsiApi.js'
+import { analyzeWeatherPatterns } from '../lib/weatherPatternRecognition.js'
+import { calculateComfortIndex, getComfortLevel } from '../lib/comfortIndex.js'
+import { analyzeWeatherTrends } from '../lib/weatherTrendAnalysis.js'
+import { forecastWeatherImpacts, getImpactSeverityColor, getImpactSeverityBadge } from '../lib/weatherImpactForecasting.js'
+
+const iconMap = {
+  CloudRain, CloudDrizzle, Sun, Wind, Droplets, Cloud, TrendingUp, TrendingDown,
+  Zap, Thermometer, Snowflake, Activity, Smile, Car, Flame
+}
 
 function AIInsightsPage({ weatherData, loading, location }) {
   const [aiInsight, setAiInsight] = useState('')
@@ -13,15 +27,29 @@ function AIInsightsPage({ weatherData, loading, location }) {
   const [detailedAnalysis, setDetailedAnalysis] = useState('')
   const [rapidChanges, setRapidChanges] = useState([])
   const [hourlyTrendData, setHourlyTrendData] = useState([])
+  
+  // New feature states
+  const [weatherPatterns, setWeatherPatterns] = useState({ patterns: [] })
+  const [comfortData, setComfortData] = useState(null)
+  const [trendAnalysis, setTrendAnalysis] = useState(null)
+  const [impactForecast, setImpactForecast] = useState({ impacts: [] })
+  const [expandedImpact, setExpandedImpact] = useState(null)
 
   useEffect(() => {
     if (weatherData) {
       generateQuickInsight()
       detectRapidChanges()
       prepareHourlyTrendData()
+      
+      // Initialize new features
+      analyzePatterns()
+      calculateComfort()
+      analyzeTrends()
+      forecastImpacts()
     }
   }, [weatherData])
 
+  // Existing functions
   const generateQuickInsight = () => {
     if (!weatherData) return
 
@@ -123,16 +151,30 @@ Next 24 Hours Trend:
 - Max precipitation probability: ${Math.max(...hourly.precipitation_probability.slice(0, 24))}%
 - Max UV index: ${daily.uv_index_max[0]}
 
-Provide:
-1. Detailed atmospheric analysis
-2. Impact on daily activities
-3. Health and safety recommendations
-4. What to expect in the next 24-48 hours`
+Provide a comprehensive analysis with these EXACT section headers:
+
+[ATMOSPHERIC ANALYSIS]
+<Detailed atmospheric analysis here>
+
+[DAILY ACTIVITIES]
+<Impact on daily activities here>
+
+[HEALTH & SAFETY]
+<Health and safety recommendations here>
+
+[24-48 HOUR OUTLOOK]
+<What to expect in the next 24-48 hours here>
+
+Use the exact section headers shown above.`
 
     try {
-      const response = await dalsiaiGenerateText(prompt, 400)
+      const response = await dalsiaiGenerateText(prompt, 1200)
       if (response && response.response) {
-        setDetailedAnalysis(response.response)
+        const cleanedResponse = response.response
+          .replace(/\.�/g, '.')
+          .replace(/�/g, '')
+          .trim()
+        setDetailedAnalysis(cleanedResponse)
       } else {
         setDetailedAnalysis('Unable to generate detailed analysis at this time. Please try again.')
       }
@@ -141,6 +183,47 @@ Provide:
       setDetailedAnalysis('Error connecting to AI service. Please check your connection and try again.')
     } finally {
       setAiLoading(false)
+    }
+  }
+
+  // New feature functions
+  const analyzePatterns = () => {
+    try {
+      const patterns = analyzeWeatherPatterns(weatherData, location)
+      setWeatherPatterns(patterns || { patterns: [] })
+    } catch (error) {
+      console.error('Error analyzing patterns:', error)
+      setWeatherPatterns({ patterns: [] })
+    }
+  }
+
+  const calculateComfort = () => {
+    try {
+      const comfort = calculateComfortIndex(weatherData)
+      setComfortData(comfort)
+    } catch (error) {
+      console.error('Error calculating comfort:', error)
+      setComfortData(null)
+    }
+  }
+
+  const analyzeTrends = () => {
+    try {
+      const trends = analyzeWeatherTrends(weatherData, location)
+      setTrendAnalysis(trends)
+    } catch (error) {
+      console.error('Error analyzing trends:', error)
+      setTrendAnalysis(null)
+    }
+  }
+
+  const forecastImpacts = () => {
+    try {
+      const impacts = forecastWeatherImpacts(weatherData, location)
+      setImpactForecast(impacts || { impacts: [] })
+    } catch (error) {
+      console.error('Error forecasting impacts:', error)
+      setImpactForecast({ impacts: [] })
     }
   }
 
@@ -170,6 +253,8 @@ Provide:
     )
   }
 
+  const comfortLevel = comfortData ? getComfortLevel(comfortData.currentComfort) : null
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -178,14 +263,12 @@ Provide:
     >
       {/* Page Header */}
       <div className="flex items-center gap-3">
-        <div className="p-3 rounded-lg bg-primary/80">
-          <Brain className="w-6 h-6" />
+        <div className="p-3 rounded-lg bg-primary/20 border border-primary/30">
+          <Brain className="w-6 h-6 text-primary" />
         </div>
         <div>
-          <h1 className="text-3xl font-bold text-primary">
-            AI Weather Insights
-          </h1>
-          <p className="text-sm text-muted-foreground">Powered by DalSi AI</p>
+          <h1 className="text-3xl font-bold text-primary">AI Weather Insights</h1>
+          <p className="text-base font-semibold text-primary/90 mt-1">{location}</p>
         </div>
       </div>
 
@@ -208,6 +291,216 @@ Provide:
         </CardContent>
       </Card>
 
+      {/* NEW FEATURE 1: Weather Pattern Recognition */}
+      {weatherPatterns.patterns.length > 0 && (
+        <Card className="border-primary/40 bg-card/80 backdrop-blur-sm">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Target className="w-5 h-5 text-primary" />
+              <CardTitle>Weather Pattern Recognition</CardTitle>
+            </div>
+            <CardDescription>AI-detected patterns and predictions based on current conditions</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {weatherPatterns.patterns.map((pattern, index) => {
+                const IconComponent = iconMap[pattern.icon] || Info
+                return (
+                  <motion.div
+                    key={index}
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: index * 0.1 }}
+                    className="p-4 rounded-lg border border-primary/20 bg-background/30 hover:bg-background/50 transition-colors"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="p-2 rounded-lg bg-primary/20 border border-primary/30 mt-0.5">
+                        <IconComponent className="w-5 h-5 text-primary" />
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-2">
+                          <h4 className="font-semibold text-foreground">{pattern.title}</h4>
+                          <Badge variant="outline" className="border-primary/30 text-primary text-xs">
+                            {pattern.type}
+                          </Badge>
+                          <Badge variant="outline" className="border-accent/30 text-accent text-xs">
+                            {pattern.confidence}% confidence
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-muted-foreground mb-2">{pattern.description}</p>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <Clock className="w-3 h-3" />
+                          <span>{pattern.timeframe}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* NEW FEATURE 2: Predictive Comfort Index */}
+      {comfortData && (
+        <Card className="border-primary/40 bg-card/80 backdrop-blur-sm">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Gauge className="w-5 h-5 text-primary" />
+              <CardTitle>Predictive Comfort Index</CardTitle>
+            </div>
+            <CardDescription>Personalized comfort analysis based on multiple weather factors</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Current Comfort Score */}
+              <motion.div 
+                className="flex flex-col items-center justify-center p-6 rounded-lg border border-primary/20 bg-background/30"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.5 }}
+              >
+                <div className="relative w-32 h-32 mb-4">
+                  <svg className="w-full h-full transform -rotate-90">
+                    <circle
+                      cx="64"
+                      cy="64"
+                      r="56"
+                      stroke="currentColor"
+                      strokeWidth="8"
+                      fill="none"
+                      className="text-muted/20"
+                    />
+                    <motion.circle
+                      cx="64"
+                      cy="64"
+                      r="56"
+                      stroke="currentColor"
+                      strokeWidth="8"
+                      fill="none"
+                      className={comfortLevel?.color || 'text-primary'}
+                      strokeLinecap="round"
+                      initial={{ strokeDasharray: '0 351.86' }}
+                      animate={{ strokeDasharray: `${(comfortData.currentComfort / 100) * 351.86} 351.86` }}
+                      transition={{ duration: 1.5, ease: 'easeOut' }}
+                    />
+                  </svg>
+                  <motion.div 
+                    className="absolute inset-0 flex flex-col items-center justify-center"
+                    initial={{ opacity: 0, rotate: -180 }}
+                    animate={{ opacity: 1, rotate: 0 }}
+                    transition={{ duration: 1, delay: 0.3, ease: 'easeOut' }}
+                  >
+                    <motion.span 
+                      className="text-3xl font-bold text-foreground"
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      transition={{ duration: 0.5, delay: 0.8, type: 'spring', stiffness: 200 }}
+                    >
+                      {comfortData.currentComfort}
+                    </motion.span>
+                    <span className="text-xs text-muted-foreground">/ 100</span>
+                  </motion.div>
+                </div>
+                <h3 className={`text-lg font-bold ${comfortLevel?.color || 'text-primary'} mb-1`}>
+                  {comfortLevel?.level || 'Good'}
+                </h3>
+                <p className="text-xs text-center text-muted-foreground">
+                  {comfortLevel?.description || 'Comfortable conditions'}
+                </p>
+              </motion.div>
+
+              {/* Factor Breakdown */}
+              <div className="lg:col-span-2 space-y-3">
+                <h4 className="font-semibold text-sm text-foreground mb-3">Comfort Factors</h4>
+                {Object.entries(comfortData.factors).map(([key, factor]) => (
+                  <div key={key} className="space-y-1">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="capitalize text-foreground">{key}</span>
+                      <span className="text-muted-foreground">{factor.score}/100</span>
+                    </div>
+                    <Progress value={factor.score} className="h-2" />
+                    <p className="text-xs text-muted-foreground">{factor.impact}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Optimal Time Windows */}
+            {comfortData.optimalWindows.length > 0 && (
+              <div className="mt-6 pt-6 border-t border-primary/20">
+                <h4 className="font-semibold text-sm text-foreground mb-3 flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-primary" />
+                  Optimal Time Windows
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {comfortData.optimalWindows.map((window, index) => (
+                    <div key={index} className="p-3 rounded-lg border border-green-500/30 bg-green-950/10">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Clock className="w-4 h-4 text-green-400" />
+                        <span className="text-sm font-semibold text-green-400">
+                          {window.start} - {window.end}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground mb-1">{window.activity}</p>
+                      <div className="flex items-center gap-1">
+                        <span className="text-xs text-green-400">Comfort: {window.score}/100</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 24-Hour Comfort Timeline */}
+            <div className="mt-6 pt-6 border-t border-primary/20">
+              <h4 className="font-semibold text-sm text-foreground mb-3">24-Hour Comfort Forecast</h4>
+              <ResponsiveContainer width="100%" height={200}>
+                <AreaChart data={comfortData.forecast} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="comfortGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8}/>
+                      <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0.1}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#444" />
+                  <XAxis 
+                    dataKey="time" 
+                    stroke="#888" 
+                    tick={{ fill: '#aaa', fontSize: 11 }}
+                  />
+                  <YAxis 
+                    stroke="#888" 
+                    tick={{ fill: '#aaa', fontSize: 11 }}
+                    domain={[0, 100]} 
+                  />
+                  <Tooltip 
+                    contentStyle={{ 
+                      backgroundColor: 'hsl(var(--card))', 
+                      border: '1px solid hsl(var(--primary) / 0.3)', 
+                      borderRadius: '8px',
+                      color: 'hsl(var(--foreground))'
+                    }} 
+                  />
+                  <Area 
+                    type="monotone" 
+                    dataKey="score" 
+                    stroke="hsl(var(--primary))" 
+                    strokeWidth={2}
+                    fillOpacity={1} 
+                    fill="url(#comfortGradient)" 
+                    name="Comfort Score"
+                    dot={{ fill: 'hsl(var(--primary))', r: 3 }}
+                    activeDot={{ r: 6, fill: 'hsl(var(--primary))', stroke: 'hsl(var(--background))', strokeWidth: 2 }}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Hourly Trends Visualization */}
       {hourlyTrendData.length > 0 && (
         <Card className="border-primary/30 bg-card/80 backdrop-blur-sm">
@@ -221,18 +514,212 @@ Provide:
           <CardContent>
             <ResponsiveContainer width="100%" height={300}>
               <LineChart data={hourlyTrendData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--primary-rgb-02)" />
-                <XAxis dataKey="name" stroke="var(--primary-rgb-05)" style={{ fontSize: '10px' }} />
-                <YAxis yAxisId="left" stroke="var(--primary-rgb-05)" style={{ fontSize: '10px' }} label={{ value: 'Temp (°C)', angle: -90, position: 'insideLeft', fill: 'var(--primary-rgb-07)' }} />
-                <YAxis yAxisId="right" orientation="right" stroke="var(--accent-rgb-05)" style={{ fontSize: '10px' }} label={{ value: 'Precip (%)', angle: 90, position: 'insideRight', fill: 'var(--accent-rgb-07)' }} />
-                <Tooltip contentStyle={{ backgroundColor: 'var(--card-background-rgb-09)', border: '1px solid var(--primary-rgb-03)', borderRadius: '8px' }} />
-                <Legend />
-                <Line yAxisId="left" type="monotone" dataKey="Temperature" stroke="var(--primary)" strokeWidth={2} dot={{ fill: 'var(--primary)' }} activeDot={{ r: 8 }} />
-                <Line yAxisId="right" type="monotone" dataKey="Precipitation" stroke="var(--accent)" strokeWidth={2} dot={{ fill: 'var(--accent)' }} activeDot={{ r: 8 }} />
-                <Line yAxisId="left" type="monotone" dataKey="WindSpeed" stroke="var(--muted-foreground)" strokeWidth={1} dot={false} name="Wind (km/h)" />
-                <Line yAxisId="left" type="monotone" dataKey="CloudCover" stroke="var(--foreground-rgb-05)" strokeWidth={1} dot={false} name="Cloud Cover (%)" />
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--muted-foreground) / 0.2)" />
+                <XAxis 
+                  dataKey="name" 
+                  stroke="hsl(var(--muted-foreground) / 0.7)" 
+                  style={{ fontSize: '11px', fill: 'hsl(var(--muted-foreground))' }} 
+                />
+                <YAxis 
+                  yAxisId="left" 
+                  stroke="hsl(var(--muted-foreground) / 0.7)" 
+                  style={{ fontSize: '11px', fill: 'hsl(var(--muted-foreground))' }} 
+                  label={{ value: 'Temp (°C)', angle: -90, position: 'insideLeft', fill: 'hsl(var(--muted-foreground))' }} 
+                />
+                <YAxis 
+                  yAxisId="right" 
+                  orientation="right" 
+                  stroke="hsl(var(--muted-foreground) / 0.7)" 
+                  style={{ fontSize: '11px', fill: 'hsl(var(--muted-foreground))' }} 
+                  label={{ value: 'Precip (%)', angle: 90, position: 'insideRight', fill: 'hsl(var(--muted-foreground))' }} 
+                />
+                <Tooltip 
+                  contentStyle={{ 
+                    backgroundColor: 'hsl(var(--card))', 
+                    border: '1px solid hsl(var(--primary) / 0.3)', 
+                    borderRadius: '8px',
+                    color: 'hsl(var(--foreground))'
+                  }} 
+                />
+                <Legend wrapperStyle={{ color: 'hsl(var(--foreground))' }} />
+                <Line yAxisId="left" type="monotone" dataKey="Temperature" stroke="#a78bfa" strokeWidth={2} dot={{ fill: '#a78bfa', r: 3 }} activeDot={{ r: 6 }} name="Temperature" />
+                <Line yAxisId="right" type="monotone" dataKey="Precipitation" stroke="#ef4444" strokeWidth={2} dot={{ fill: '#ef4444', r: 3 }} activeDot={{ r: 6 }} name="Precipitation" />
+                <Line yAxisId="left" type="monotone" dataKey="WindSpeed" stroke="#06b6d4" strokeWidth={2} dot={{ fill: '#06b6d4', r: 2 }} name="Wind (km/h)" />
+                <Line yAxisId="right" type="monotone" dataKey="CloudCover" stroke="#94a3b8" strokeWidth={2} dot={{ fill: '#94a3b8', r: 2 }} name="Cloud Cover (%)" />
               </LineChart>
             </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* NEW FEATURE 3: Weather Trend Analysis */}
+      {trendAnalysis && trendAnalysis.insights.length > 0 && (
+        <Card className="border-primary/40 bg-card/80 backdrop-blur-sm">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Calendar className="w-5 h-5 text-primary" />
+              <CardTitle>Weather Trend Analysis</CardTitle>
+            </div>
+            <CardDescription>Weekly trends and comparative insights</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {/* Weekly Comparison Summary */}
+            {trendAnalysis.weeklyComparison && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <div className="p-4 rounded-lg border border-primary/20 bg-background/30">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Thermometer className="w-4 h-4 text-primary" />
+                    <span className="text-sm font-semibold text-foreground">Temperature</span>
+                  </div>
+                  <p className="text-2xl font-bold text-primary mb-1">
+                    {trendAnalysis.weeklyComparison.temperature.summary}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {trendAnalysis.weeklyComparison.temperature.percentage.toFixed(0)}% change this week
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-lg border border-primary/20 bg-background/30">
+                  <div className="flex items-center gap-2 mb-2">
+                    <CloudRain className="w-4 h-4 text-primary" />
+                    <span className="text-sm font-semibold text-foreground">Precipitation</span>
+                  </div>
+                  <p className="text-2xl font-bold text-primary mb-1">
+                    {trendAnalysis.weeklyComparison.precipitation.summary}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {trendAnalysis.weeklyComparison.precipitation.percentage > 0 
+                      ? `${trendAnalysis.weeklyComparison.precipitation.percentage.toFixed(0)}% change this week`
+                      : 'Minimal change'}
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-lg border border-primary/20 bg-background/30">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Wind className="w-4 h-4 text-primary" />
+                    <span className="text-sm font-semibold text-foreground">Wind</span>
+                  </div>
+                  <p className="text-2xl font-bold text-primary mb-1">
+                    {trendAnalysis.weeklyComparison.wind.summary}
+                  </p>
+                  <p className="text-xs text-muted-foreground">Week-over-week change</p>
+                </div>
+              </div>
+            )}
+
+            {/* Trend Insights */}
+            <div className="space-y-3">
+              {trendAnalysis.insights.map((insight, index) => {
+                const IconComponent = iconMap[insight.icon] || Info
+                const severityColor = insight.severity === 'high' ? 'text-red-400' : insight.severity === 'medium' ? 'text-yellow-400' : 'text-green-400'
+                
+                return (
+                  <motion.div
+                    key={index}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: index * 0.05 }}
+                    className="p-4 rounded-lg border border-primary/20 bg-background/30"
+                  >
+                    <div className="flex items-start gap-3">
+                      <motion.div 
+                        className={`p-2 rounded-lg bg-primary/20 border border-primary/30 mt-0.5`}
+                        animate={{ 
+                          scale: [1, 1.1, 1],
+                          rotate: [0, 5, -5, 0]
+                        }}
+                        transition={{ 
+                          duration: 2,
+                          repeat: Infinity,
+                          repeatDelay: 3,
+                          ease: 'easeInOut'
+                        }}
+                      >
+                        <IconComponent className={`w-5 h-5 ${severityColor}`} />
+                      </motion.div>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <h4 className="font-semibold text-foreground">{insight.title}</h4>
+                          <Badge variant="outline" className="border-primary/30 text-primary text-xs capitalize">
+                            {insight.type}
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-muted-foreground">{insight.description}</p>
+                      </div>
+                    </div>
+                  </motion.div>
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* NEW FEATURE 4: Weather Impact Forecasting */}
+      {impactForecast.impacts.length > 0 && (
+        <Card className="border-primary/40 bg-card/80 backdrop-blur-sm">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-primary" />
+              <CardTitle>Weather Impact Forecasting</CardTitle>
+            </div>
+            <CardDescription>How weather will affect various aspects of daily life</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {impactForecast.impacts.map((impact, index) => {
+                const IconComponent = iconMap[impact.icon] || Info
+                const isExpanded = expandedImpact === index
+                
+                return (
+                  <motion.div
+                    key={index}
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: index * 0.05 }}
+                    className={`p-4 rounded-lg border ${getImpactSeverityColor(impact.severity)} cursor-pointer hover:bg-background/50 transition-colors`}
+                    onClick={() => setExpandedImpact(isExpanded ? null : index)}
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className={`p-2 rounded-lg ${getImpactSeverityBadge(impact.severity)}`}>
+                        <IconComponent className="w-5 h-5" />
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-2">
+                          <h4 className="font-semibold text-foreground">{impact.title}</h4>
+                          <Badge variant="outline" className={`text-xs ${getImpactSeverityBadge(impact.severity)}`}>
+                            {impact.severity}
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-muted-foreground mb-2">{impact.description}</p>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
+                          <Clock className="w-3 h-3" />
+                          <span>{impact.timeframe}</span>
+                        </div>
+                        
+                        {isExpanded && impact.recommendations && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            className="mt-3 pt-3 border-t border-primary/20"
+                          >
+                            <h5 className="text-xs font-semibold text-foreground mb-2">Recommendations:</h5>
+                            <ul className="space-y-1">
+                              {impact.recommendations.map((rec, idx) => (
+                                <li key={idx} className="text-xs text-muted-foreground flex items-start gap-2">
+                                  <span className="text-primary mt-0.5">•</span>
+                                  <span>{rec}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </motion.div>
+                        )}
+                      </div>
+                    </div>
+                  </motion.div>
+                )
+              })}
+            </div>
           </CardContent>
         </Card>
       )}
@@ -318,18 +805,120 @@ Provide:
         </CardHeader>
         {detailedAnalysis && (
           <CardContent>
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="p-4 rounded-lg bg-background/50 border border-primary/20"
-            >
-              <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground">
-                {detailedAnalysis}
-              </p>
-            </motion.div>
+            {(() => {
+              const sections = {
+                atmospheric: '',
+                activities: '',
+                health: '',
+                outlook: ''
+              }
+
+              const atmosphericMatch = detailedAnalysis.match(/\[ATMOSPHERIC ANALYSIS\]([\s\S]*?)(?=\[|$)/)
+              const activitiesMatch = detailedAnalysis.match(/\[DAILY ACTIVITIES\]([\s\S]*?)(?=\[|$)/)
+              const healthMatch = detailedAnalysis.match(/\[HEALTH & SAFETY\]([\s\S]*?)(?=\[|$)/)
+              const outlookMatch = detailedAnalysis.match(/\[24-48 HOUR OUTLOOK\]([\s\S]*?)(?=\[|$)/)
+
+              if (atmosphericMatch) sections.atmospheric = atmosphericMatch[1].trim()
+              if (activitiesMatch) sections.activities = activitiesMatch[1].trim()
+              if (healthMatch) sections.health = healthMatch[1].trim()
+              if (outlookMatch) sections.outlook = outlookMatch[1].trim()
+
+              if (!atmosphericMatch && !activitiesMatch && !healthMatch && !outlookMatch) {
+                sections.atmospheric = detailedAnalysis
+              }
+
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                  {/* Atmospheric Analysis Block - NO GRADIENT */}
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.1 }}
+                    className="group relative overflow-hidden rounded-xl border border-purple-500/30 bg-purple-950/20 backdrop-blur-sm hover:border-purple-400/50 transition-all duration-300"
+                  >
+                    <div className="relative p-6">
+                      <div className="flex items-center gap-3 mb-4">
+                        <div className="p-2 rounded-lg bg-purple-500/20 border border-purple-400/30">
+                          <Cloud className="w-5 h-5 text-purple-400" />
+                        </div>
+                        <h3 className="text-lg font-bold text-purple-300">Atmospheric Analysis</h3>
+                      </div>
+                      <p className="text-sm leading-relaxed text-gray-300">
+                        {sections.atmospheric || 'Analyzing atmospheric conditions...'}
+                      </p>
+                    </div>
+                  </motion.div>
+
+                  {/* Daily Activities Block - NO GRADIENT */}
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.2 }}
+                    className="group relative overflow-hidden rounded-xl border border-cyan-500/30 bg-cyan-950/20 backdrop-blur-sm hover:border-cyan-400/50 transition-all duration-300"
+                  >
+                    <div className="relative p-6">
+                      <div className="flex items-center gap-3 mb-4">
+                        <div className="p-2 rounded-lg bg-cyan-500/20 border border-cyan-400/30">
+                          <Zap className="w-5 h-5 text-cyan-400" />
+                        </div>
+                        <h3 className="text-lg font-bold text-cyan-300">Daily Activities</h3>
+                      </div>
+                      <p className="text-sm leading-relaxed text-gray-300">
+                        {sections.activities || 'Analyzing activity impacts...'}
+                      </p>
+                    </div>
+                  </motion.div>
+
+                  {/* Health & Safety Block - NO GRADIENT */}
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.3 }}
+                    className="group relative overflow-hidden rounded-xl border border-rose-500/30 bg-rose-950/20 backdrop-blur-sm hover:border-rose-400/50 transition-all duration-300"
+                  >
+                    <div className="relative p-6">
+                      <div className="flex items-center gap-3 mb-4">
+                        <div className="p-2 rounded-lg bg-rose-500/20 border border-rose-400/30">
+                          <AlertTriangle className="w-5 h-5 text-rose-400" />
+                        </div>
+                        <h3 className="text-lg font-bold text-rose-300">Health & Safety</h3>
+                      </div>
+                      <p className="text-sm leading-relaxed text-gray-300">
+                        {sections.health || 'Analyzing health recommendations...'}
+                      </p>
+                    </div>
+                  </motion.div>
+
+                  {/* 24-48 Hour Outlook Block - NO GRADIENT */}
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.4 }}
+                    className="group relative overflow-hidden rounded-xl border border-emerald-500/30 bg-emerald-950/20 backdrop-blur-sm hover:border-emerald-400/50 transition-all duration-300"
+                  >
+                    <div className="relative p-6">
+                      <div className="flex items-center gap-3 mb-4">
+                        <div className="p-2 rounded-lg bg-emerald-500/20 border border-emerald-400/30">
+                          <TrendingUp className="w-5 h-5 text-emerald-400" />
+                        </div>
+                        <h3 className="text-lg font-bold text-emerald-300">24-48 Hour Outlook</h3>
+                      </div>
+                      <p className="text-sm leading-relaxed text-gray-300">
+                        {sections.outlook || 'Analyzing upcoming conditions...'}
+                      </p>
+                    </div>
+                  </motion.div>
+                </div>
+              )
+            })()}
           </CardContent>
         )}
       </Card>
+      
+      {/* Dalsi AI Attribution */}
+      <div className="flex justify-end mt-4">
+        <div className="text-[10px] text-muted-foreground/60">Powered by Dalsi AI</div>
+      </div>
     </motion.div>
   )
 }

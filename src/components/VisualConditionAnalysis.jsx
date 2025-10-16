@@ -99,33 +99,36 @@ export default function VisualConditionAnalysis({ weatherData }) {
   }
 
   return (
-    <div className="space-y-4">
-      {/* Primary Condition Card */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-      >
-        <Card className={`${condition.borderColor} ${condition.bgColor} border-2`}>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-3">
-                <div className={`p-3 rounded-lg ${condition.bgColor}`}>
-                  <ConditionIcon className={`w-8 h-8 ${condition.color}`} />
+    <div className="space-y-2">
+      {/* Compact layout: Primary condition + Metrics side by side on desktop */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-2">
+        {/* Primary Condition Card */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3 }}
+          className="lg:col-span-1"
+        >
+          <Card className={`${condition.borderColor} ${condition.bgColor} border-2 h-full`}>
+            <CardContent className="p-3">
+              <div className="flex items-center justify-between mb-1">
+                <div className="flex items-center gap-2">
+                  <div className={`p-2 rounded-lg ${condition.bgColor}`}>
+                    <ConditionIcon className={`w-5 h-5 ${condition.color}`} />
+                  </div>
+                  <div>
+                    <h3 className={`text-xs font-semibold ${condition.color}`}>{condition.title}</h3>
+                    <p className="text-lg font-bold">{condition.value}</p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className={`text-lg font-semibold ${condition.color}`}>{condition.title}</h3>
-                  <p className="text-2xl font-bold">{condition.value}</p>
-                </div>
+                {getSeverityBadge()}
               </div>
-              {getSeverityBadge()}
-            </div>
-          </CardContent>
-        </Card>
-      </motion.div>
+            </CardContent>
+          </Card>
+        </motion.div>
 
-      {/* Detailed Metrics Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {/* Detailed Metrics Grid */}
+        <div className="lg:col-span-2 grid grid-cols-3 gap-2">
         {/* Temperature */}
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
@@ -133,7 +136,7 @@ export default function VisualConditionAnalysis({ weatherData }) {
           transition={{ duration: 0.3, delay: 0.1 }}
         >
           <Card className="bg-card/80 backdrop-blur-sm hover:shadow-lg transition-shadow">
-            <CardContent className="p-4">
+            <CardContent className="p-2">
               <div className="flex items-center gap-2 mb-2">
                 <Thermometer className="w-4 h-4 text-orange-500" />
                 <span className="text-xs text-muted-foreground">Temperature</span>
@@ -151,7 +154,7 @@ export default function VisualConditionAnalysis({ weatherData }) {
           transition={{ duration: 0.3, delay: 0.2 }}
         >
           <Card className="bg-card/80 backdrop-blur-sm hover:shadow-lg transition-shadow">
-            <CardContent className="p-4">
+            <CardContent className="p-2">
               <div className="flex items-center gap-2 mb-2">
                 <Droplets className="w-4 h-4 text-blue-500" />
                 <span className="text-xs text-muted-foreground">Humidity</span>
@@ -169,7 +172,7 @@ export default function VisualConditionAnalysis({ weatherData }) {
           transition={{ duration: 0.3, delay: 0.3 }}
         >
           <Card className="bg-card/80 backdrop-blur-sm hover:shadow-lg transition-shadow">
-            <CardContent className="p-4">
+            <CardContent className="p-2">
               <div className="flex items-center gap-2 mb-2">
                 <Wind className="w-4 h-4 text-cyan-500" />
                 <span className="text-xs text-muted-foreground">Wind Speed</span>
@@ -187,7 +190,7 @@ export default function VisualConditionAnalysis({ weatherData }) {
           transition={{ duration: 0.3, delay: 0.4 }}
         >
           <Card className="bg-card/80 backdrop-blur-sm hover:shadow-lg transition-shadow">
-            <CardContent className="p-4">
+            <CardContent className="p-2">
               <div className="flex items-center gap-2 mb-2">
                 <Sun className="w-4 h-4 text-yellow-500" />
                 <span className="text-xs text-muted-foreground">UV Index</span>
@@ -207,7 +210,7 @@ export default function VisualConditionAnalysis({ weatherData }) {
           transition={{ duration: 0.3, delay: 0.5 }}
         >
           <Card className="bg-card/80 backdrop-blur-sm hover:shadow-lg transition-shadow">
-            <CardContent className="p-4">
+            <CardContent className="p-2">
               <div className="flex items-center gap-2 mb-2">
                 <Cloud className="w-4 h-4 text-gray-500" />
                 <span className="text-xs text-muted-foreground">Pressure</span>
@@ -225,7 +228,7 @@ export default function VisualConditionAnalysis({ weatherData }) {
           transition={{ duration: 0.3, delay: 0.6 }}
         >
           <Card className="bg-card/80 backdrop-blur-sm hover:shadow-lg transition-shadow">
-            <CardContent className="p-4">
+            <CardContent className="p-2">
               <div className="flex items-center gap-2 mb-2">
                 <Cloud className="w-4 h-4 text-gray-400" />
                 <span className="text-xs text-muted-foreground">Cloud Cover</span>
@@ -235,6 +238,7 @@ export default function VisualConditionAnalysis({ weatherData }) {
             </CardContent>
           </Card>
         </motion.div>
+      </div>
       </div>
     </div>
   )

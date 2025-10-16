@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge.jsx'
 import { dalsiaiGenerateText } from '../lib/dalsiApi.js'
 import { generateEventBasedForecast } from '../lib/eventBasedAnalysis.js'
 import { generateClothingRecommendations, findOptimalTimeWindows, analyzeWeatherVolatility } from '../lib/weatherAnalysis.js'
+import { getTemperatureColor, getHumidityColor, getWindSpeedColor, getUVIndexColor, getPrecipitationColor, getVisibilityColor, getPressureColor } from '../lib/weatherColorCoding.js'
 import AIVisualConditionAnalysis from '../components/AIVisualConditionAnalysis.jsx'
 import VisualConditionAnalysis from '../components/VisualConditionAnalysis.jsx'
 
@@ -204,42 +205,89 @@ function HomePage({ weatherData, loading, location, navigateTo }) {
             </div>
           </CardHeader>
           <CardContent className="relative">
-            <div className="flex flex-col lg:flex-row gap-6">
-              {/* Left side: Temperature and Stats */}
-              <div className="flex-1">
+            <div className="flex flex-col gap-6">
+              {/* Temperature and Next 5 Hours - Side by side */}
+              <div className="flex flex-col md:flex-row gap-6 items-start">
+                {/* Temperature */}
                 <motion.div
                   initial={{ scale: 0.9, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   transition={{ delay: 0.2 }}
-                  className="mb-4"
+                  className="flex-shrink-0"
                 >
-                  <div className="text-5xl md:text-6xl font-bold text-primary">
+                  <div 
+                    className="text-5xl md:text-6xl font-bold"
+                    style={{ color: getTemperatureColor(current.temperature_2m).color }}
+                  >
                     {current.temperature_2m.toFixed(1)}°C
                   </div>
-                  <div className="text-sm text-muted-foreground mt-1">
-                    Feels like {current.apparent_temperature.toFixed(1)}°C
+                  <div className="flex items-center gap-2 mt-1">
+                    <div className="text-sm text-muted-foreground">
+                      Feels like {current.apparent_temperature.toFixed(1)}°C
+                    </div>
+                    <Badge 
+                      variant="outline" 
+                      className="text-xs"
+                      style={{ 
+                        borderColor: getTemperatureColor(current.temperature_2m).color,
+                        color: getTemperatureColor(current.temperature_2m).color
+                      }}
+                    >
+                      {getTemperatureColor(current.temperature_2m).label}
+                    </Badge>
                   </div>
                 </motion.div>
+
+                {/* Next 5 Hours - Horizontal */}
+                <div className="flex-1">
+                  <h3 className="text-sm font-semibold mb-2 text-foreground">Next 5 Hours:</h3>
+                  <div className="grid grid-cols-5 gap-2">
+                    {weatherData.hourly.time.slice(0, 5).map((time, index) => {
+                      const hour = new Date(time)
+                      const temp = weatherData.hourly.temperature_2m[index]
+                      return (
+                        <motion.div
+                          key={index}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: 0.3 + index * 0.05 }}
+                          className="flex flex-col items-center gap-1 p-2 rounded-lg bg-background/50 border border-primary/20"
+                        >
+                          <div className="text-xs text-muted-foreground">
+                            {hour.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                          </div>
+                          <div className="text-lg font-bold text-primary">
+                            {temp.toFixed(0)}°C
+                          </div>
+                        </motion.div>
+                      )
+                    })}
+                  </div>
+                </div>
+              </div>
 
                 {/* Quick Stats Grid - Mobile First */}
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               <StatCard
-                icon={<Droplets className="w-4 h-4 text-primary" />}
+                icon={<Droplets className="w-4 h-4" />}
                 label="Humidity"
                 value={`${current.relative_humidity_2m}%`}
                 delay={0.3}
+                colorData={getHumidityColor(current.relative_humidity_2m)}
               />
               <StatCard
-                icon={<Wind className="w-4 h-4 text-primary" />}
+                icon={<Wind className="w-4 h-4" />}
                 label="Wind"
                 value={`${current.wind_speed_10m.toFixed(1)} km/h`}
                 delay={0.4}
+                colorData={getWindSpeedColor(current.wind_speed_10m)}
               />
               <StatCard
-                icon={<Gauge className="w-4 h-4 text-primary" />}
+                icon={<Gauge className="w-4 h-4" />}
                 label="Pressure"
                 value={`${current.pressure_msl.toFixed(0)} hPa`}
                 delay={0.5}
+                colorData={getPressureColor(current.pressure_msl)}
               />
               <StatCard
                 icon={<Eye className="w-4 h-4 text-primary" />}
@@ -260,34 +308,6 @@ function HomePage({ weatherData, loading, location, navigateTo }) {
                 delay={0.8}
               />
                 </div>
-              </div>
-
-              {/* Right side: Next 5 Hours */}
-              <div className="lg:w-80 shrink-0">
-                <h3 className="text-lg font-semibold mb-3 text-foreground">Next 5 Hours:</h3>
-                <div className="flex lg:flex-col gap-3 overflow-x-auto lg:overflow-x-visible pb-2 lg:pb-0">
-                  {weatherData.hourly.time.slice(0, 5).map((time, index) => {
-                    const hour = new Date(time)
-                    const temp = weatherData.hourly.temperature_2m[index]
-                    return (
-                      <motion.div
-                        key={index}
-                        initial={{ opacity: 0, x: 20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: 0.3 + index * 0.1 }}
-                        className="flex items-center justify-between gap-4 p-3 rounded-lg bg-background/50 border border-primary/20 min-w-[200px] lg:min-w-0"
-                      >
-                        <div className="text-sm text-muted-foreground whitespace-nowrap">
-                          {hour.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-                        </div>
-                        <div className="text-lg font-bold text-primary">
-                          {temp.toFixed(0)}°C
-                        </div>
-                      </motion.div>
-                    )
-                  })}
-                </div>
-              </div>
             </div>
           </CardContent>
         </Card>
@@ -350,15 +370,7 @@ function HomePage({ weatherData, loading, location, navigateTo }) {
                 })}
               </div>
               
-              {eventAnalysis && (
-                <div className="mt-4 p-3 rounded-lg bg-primary/10 border border-primary/20">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Brain className="w-4 h-4 text-primary" />
-                    <span className="text-sm font-semibold text-primary">AI Analysis</span>
-                  </div>
-                  <p className="text-xs leading-relaxed text-foreground whitespace-pre-wrap">{eventAnalysis}</p>
-                </div>
-              )}
+
             </CardContent>
           </Card>
         </motion.div>
@@ -382,20 +394,15 @@ function HomePage({ weatherData, loading, location, navigateTo }) {
               >
                 {aiInsight}
               </motion.p>
+              <div className="flex justify-end mt-3">
+                <div className="text-[10px] text-muted-foreground/60">Powered by Dalsi AI</div>
+              </div>
             </CardContent>
           </Card>
         </motion.div>
       )}
 
-      {/* AI Visual Condition Analysis */}
-      <motion.div variants={itemVariants}>
-        <AIVisualConditionAnalysis weatherData={weatherData} />
-      </motion.div>
 
-      {/* Visual Condition Analysis (Hexagonal Metric Matrix) */}
-      <motion.div variants={itemVariants}>
-        <VisualConditionAnalysis weatherData={weatherData} />
-      </motion.div>
 
       {/* Rapid Weather Changes */}
       {rapidChanges.length > 0 && (
@@ -465,41 +472,114 @@ function HomePage({ weatherData, loading, location, navigateTo }) {
         </div>
       </motion.div>
 
-      {/* Hourly Temperature Chart */}
+      {/* Enhanced Hourly Forecast */}
       <motion.div variants={itemVariants}>
         <Card className="border-primary/30 bg-card/80 backdrop-blur-sm">
           <CardHeader>
             <div className="flex items-center gap-2">
               <Thermometer className="w-5 h-5 text-primary" />
-              <CardTitle>Hourly Temperature Today</CardTitle>
+              <CardTitle>Hourly Forecast Today</CardTitle>
             </div>
           </CardHeader>
           <CardContent>
-            <div className="relative h-48 overflow-x-auto">
-              <div className="flex items-end justify-between h-full gap-2 min-w-max px-2">
+            <div className="relative overflow-x-auto pb-2">
+              <div className="flex gap-3 min-w-max">
                 {weatherData.hourly.time.slice(0, 24).map((time, index) => {
                   const temp = weatherData.hourly.temperature_2m[index]
-                  const maxTemp = Math.max(...weatherData.hourly.temperature_2m.slice(0, 24))
-                  const minTemp = Math.min(...weatherData.hourly.temperature_2m.slice(0, 24))
-                  const tempRange = maxTemp - minTemp
-                  const height = tempRange > 0 ? ((temp - minTemp) / tempRange) * 100 : 50
+                  const feelsLike = weatherData.hourly.apparent_temperature[index]
+                  const precipitation = weatherData.hourly.precipitation_probability[index]
+                  const windSpeed = weatherData.hourly.wind_speed_10m[index]
+                  const weatherCode = weatherData.hourly.weather_code[index]
                   const hour = new Date(time)
+                  const isNow = index === 0
+                  
+                  // Weather icon based on code
+                  const getWeatherIcon = (code) => {
+                    if (code === 0) return '☀️'
+                    if (code <= 3) return '⛅'
+                    if (code <= 48) return '☁️'
+                    if (code <= 67) return '🌧️'
+                    if (code <= 77) return '🌨️'
+                    if (code <= 82) return '🌧️'
+                    if (code <= 86) return '🌨️'
+                    if (code <= 99) return '⛈️'
+                    return '🌤️'
+                  }
+                  
+                  const getWeatherText = (code) => {
+                    if (code === 0) return 'Clear'
+                    if (code <= 3) return 'Partly Cloudy'
+                    if (code <= 48) return 'Cloudy'
+                    if (code <= 67) return 'Rain'
+                    if (code <= 77) return 'Snow'
+                    if (code <= 82) return 'Rain Showers'
+                    if (code <= 86) return 'Snow Showers'
+                    if (code <= 99) return 'Thunderstorm'
+                    return 'Fair'
+                  }
                   
                   return (
-                    <div key={index} className="flex flex-col items-center gap-2 flex-1 min-w-[40px]">
-                      <div className="text-xs font-semibold text-primary">
+                    <motion.div
+                      key={index}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: index * 0.03, duration: 0.4 }}
+                      className={`flex flex-col items-center gap-2 p-3 rounded-xl min-w-[110px] ${
+                        isNow 
+                          ? 'bg-gradient-to-br from-primary/30 to-primary/10 border-2 border-primary/50' 
+                          : 'bg-background/50 border border-primary/20 hover:border-primary/40'
+                      } transition-all duration-300 hover:scale-105`}
+                    >
+                      {/* Time */}
+                      <div className="text-xs font-semibold text-muted-foreground">
+                        {isNow ? 'Now' : hour.getHours().toString().padStart(2, '0') + ':00'}
+                      </div>
+                      
+                      {/* Weather Icon */}
+                      <div className="text-3xl">
+                        {getWeatherIcon(weatherCode)}
+                      </div>
+                      
+                      {/* Temperature */}
+                      <div className="text-2xl font-bold text-primary">
                         {temp.toFixed(0)}°
                       </div>
-                      <motion.div
-                        initial={{ height: 0 }}
-                        animate={{ height: `${height}%` }}
-                        transition={{ delay: index * 0.02, duration: 0.5 }}
-                        className="w-full bg-gradient-to-t from-primary/60 to-primary rounded-t-sm min-h-[20px]"
-                      />
-                      <div className="text-xs text-muted-foreground">
-                        {hour.getHours().toString().padStart(2, '0')}
+                      
+                      {/* Weather Condition */}
+                      <div className="text-xs text-center text-muted-foreground">
+                        {getWeatherText(weatherCode)}
                       </div>
-                    </div>
+                      
+                      {/* Divider */}
+                      <div className="w-full h-px bg-primary/20 my-1" />
+                      
+                      {/* Additional Info */}
+                      <div className="w-full space-y-1.5">
+                        {/* Feels Like */}
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-muted-foreground">Feels</span>
+                          <span className="font-semibold text-gray-300">{feelsLike.toFixed(0)}°</span>
+                        </div>
+                        
+                        {/* Precipitation */}
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-muted-foreground">💧 Rain</span>
+                          <span className={`font-semibold ${
+                            precipitation > 70 ? 'text-blue-400' : 
+                            precipitation > 30 ? 'text-cyan-400' : 
+                            'text-gray-400'
+                          }`}>
+                            {precipitation}%
+                          </span>
+                        </div>
+                        
+                        {/* Wind */}
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-muted-foreground">💨 Wind</span>
+                          <span className="font-semibold text-gray-300">{windSpeed.toFixed(0)} km/h</span>
+                        </div>
+                      </div>
+                    </motion.div>
                   )
                 })}
               </div>
@@ -557,19 +637,44 @@ function HomePage({ weatherData, loading, location, navigateTo }) {
   )
 }
 
-function StatCard({ icon, label, value, delay }) {
+function StatCard({ icon, label, value, delay, colorData }) {
+  const hasColorData = colorData && colorData.color
+  
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.9 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ delay }}
-      className="flex items-center gap-2 p-2 rounded-lg bg-card/50 border border-primary/20 hover:border-primary/40 transition-all"
+      className="flex items-center gap-2 p-2 rounded-lg bg-card/50 border hover:border-primary/40 transition-all"
+      style={{
+        borderColor: hasColorData ? colorData.color + '40' : 'rgba(168, 85, 247, 0.2)'
+      }}
     >
-      {icon}
-      <div>
-        <div className="text-xs text-muted-foreground">{label}</div>
-        <div className="text-sm font-semibold text-primary">{value}</div>
+      <div style={{ color: hasColorData ? colorData.color : undefined }}>
+        {icon}
       </div>
+      <div className="flex-1">
+        <div className="text-xs text-muted-foreground">{label}</div>
+        <div 
+          className="text-sm font-semibold"
+          style={{ color: hasColorData ? colorData.color : undefined }}
+        >
+          {value}
+        </div>
+      </div>
+      {hasColorData && colorData.severity !== 'low' && (
+        <Badge 
+          variant="outline" 
+          className="text-xs px-1 py-0"
+          style={{ 
+            borderColor: colorData.color,
+            color: colorData.color,
+            fontSize: '10px'
+          }}
+        >
+          {colorData.label}
+        </Badge>
+      )}
     </motion.div>
   )
 }
